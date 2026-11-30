@@ -33,10 +33,14 @@ service cloud.firestore {
       return isVerifiedUser() && request.auth.uid == userId;
     }
 
+    function isAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'malhotrayash131@gmail.com';
+    }
+
     function isAdmin() {
-      return isVerifiedUser() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'malhotrayash131@gmail.com'
+      return isAdminEmail() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
 
@@ -170,8 +174,8 @@ service cloud.firestore {
 
     // 3. Shared Catalog Items (no PII)
     match /catalogItems/{itemId} {
-      allow get: if isVerifiedUser() && isValidId(itemId) && existing().inStock is bool;
-      allow list: if isVerifiedUser() && resource.data.inStock is bool;
+      allow get: if isVerifiedUser() && isValidId(itemId);
+      allow list: if isVerifiedUser();
       allow create: if isVerifiedUser() && isValidId(itemId) &&
         isValidCatalogItem(incoming(), itemId) &&
         incoming().createdByUid == request.auth.uid &&
@@ -193,7 +197,7 @@ service cloud.firestore {
       allow get: if isVerifiedUser() && isValidId(orderId) &&
         (existing().ownerUid == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser() &&
-        (resource.data.ownerUid == request.auth.uid || isAdmin());
+        (resource.data.ownerUid == request.auth.uid || isAdminEmail());
       allow create: if isVerifiedUser() && isValidId(orderId) &&
         isValidOrder(incoming(), orderId) &&
         incoming().ownerUid == request.auth.uid &&

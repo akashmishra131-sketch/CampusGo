@@ -94,37 +94,42 @@ export async function ensureUserProfile(
   const path = `users/${user.uid}/private/profile`;
   const ref = doc(db, 'users', user.uid, 'private', 'profile');
 
+  let snap;
   try {
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      const data = snap.data();
-      return {
-        uid: data.uid,
-        email: data.email,
-        displayName: data.displayName,
-        phone: data.phone,
-        preferredLocationId: data.preferredLocationId,
-        preferredSpot: data.preferredSpot,
-        theme: data.theme === 'dark' ? 'dark' : 'light',
-      };
-    }
+    snap = await getDoc(ref);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 
-    const newProfile: UserPrivateProfile = {
-      uid: user.uid,
-      email: (user.email || 'student@dgu.edu.in').slice(0, 160),
-      displayName: (user.displayName || 'DGU Student').slice(0, 100),
-      theme: fallbackTheme,
+  if (snap.exists()) {
+    const data = snap.data();
+    return {
+      uid: data.uid,
+      email: data.email,
+      displayName: data.displayName,
+      phone: data.phone,
+      preferredLocationId: data.preferredLocationId,
+      preferredSpot: data.preferredSpot,
+      theme: data.theme === 'dark' ? 'dark' : 'light',
     };
+  }
 
+  const newProfile: UserPrivateProfile = {
+    uid: user.uid,
+    email: (user.email || 'student@dgu.edu.in').slice(0, 160),
+    displayName: (user.displayName || 'DGU Student').slice(0, 100),
+    theme: fallbackTheme,
+  };
+
+  try {
     await setDoc(ref, {
       ...newProfile,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-
     return newProfile;
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
@@ -181,10 +186,16 @@ export function subscribeToCatalog(
 
 export async function seedInitialCatalogIfEmpty(uid: string): Promise<void> {
   const path = 'catalogItems';
+  let snap;
   try {
-    const snap = await getDocs(collection(db, path));
-    if (!snap.empty) return;
+    snap = await getDocs(collection(db, path));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
 
+  if (!snap.empty) return;
+
+  try {
     const batch = writeBatch(db);
     for (const item of INITIAL_CATALOG) {
       const id = sanitizeId(item.id).slice(0, 64);

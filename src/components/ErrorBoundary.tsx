@@ -29,7 +29,7 @@ export class ErrorBoundary extends React.Component<
       try {
         const parsed = JSON.parse(this.state.errorMessage);
         if (parsed?.error) {
-          friendly = `Database operation (${parsed.operationType}) failed: ${parsed.error}`;
+          friendly = `Database operation (${parsed.operationType}${parsed.path ? ` on ${parsed.path}` : ''}) failed: ${parsed.error}`;
         }
       } catch {
         if (this.state.errorMessage) {
