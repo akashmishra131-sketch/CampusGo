@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private student profile containing PII (email, phone, room spot) and theme preference, strictly accessible only to the owning user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "preferredLocationId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "preferredSpot": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "theme", "createdAt", "updatedAt"]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "CampusGo quick-commerce item available across DGU & Rajpur Road partner vendors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Essentials",
+            "Snacks & Drinks",
+            "Stationery",
+            "Medicines",
+            "Documents/Parcels"
+          ]
+        },
+        "price": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "vendor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "inStock": {
+          "type": "boolean"
+        },
+        "isCustom": {
+          "type": "boolean"
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "price",
+        "unit",
+        "vendor",
+        "inStock",
+        "isCustom",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CampusOrder": {
+      "title": "CampusOrder",
+      "description": "15-minute campus micro-delivery order with itemized cart, runner timestamps, SLA status, and doorstep feedback.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "studentPhone": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "locationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "locationName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "spotDetail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["UPI", "Cash"]
+        },
+        "items": {
+          "type": "array"
+        },
+        "subtotal": {
+          "type": "number"
+        },
+        "deliveryFee": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Pending Pickup",
+            "Picked Up",
+            "Out to Hostel",
+            "Delivered"
+          ]
+        },
+        "runnerName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "timestamps": {
+          "type": "object"
+        },
+        "feedback": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "studentName",
+        "studentPhone",
+        "locationId",
+        "locationName",
+        "spotDetail",
+        "paymentMethod",
+        "items",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "status",
+        "timestamps",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private student profile, saved hostel drop spot, and dark/light theme preference."
+    },
+    "/catalogItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "CampusGo vendor catalog items and stock flags."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CampusOrder" },
+      "description": "CampusGo 15-minute delivery orders owned by students and managed by pilot dispatch admins."
+    }
+  }
+}

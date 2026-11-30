@@ -1,0 +1,228 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'malhotrayash131@gmail.com'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'theme', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'phone',
+          'preferredLocationId', 'preferredSpot', 'theme',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+        (!('preferredLocationId' in data) || (data.preferredLocationId is string && data.preferredLocationId.size() <= 64)) &&
+        (!('preferredSpot' in data) || (data.preferredSpot is string && data.preferredSpot.size() <= 160)) &&
+        data.theme in ['light', 'dark'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogItem(data, itemId) {
+      return data.keys().hasAll([
+          'id', 'name', 'category', 'price', 'unit', 'vendor',
+          'inStock', 'isCustom', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'category', 'price', 'unit', 'vendor',
+          'inStock', 'isCustom', 'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == itemId && isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.category in ['Essentials', 'Snacks & Drinks', 'Stationery', 'Medicines', 'Documents/Parcels'] &&
+        data.price is number && data.price > 0 && data.price <= 50000 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 60 &&
+        data.vendor is string && data.vendor.size() >= 1 && data.vendor.size() <= 80 &&
+        data.inStock is bool &&
+        data.isCustom is bool &&
+        data.createdByUid is string && isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTimestamps(ts) {
+      return ts is map &&
+        ts.keys().hasAll(['orderedAt']) &&
+        ts.keys().hasOnly(['orderedAt', 'pickedUpAt', 'outToHostelAt', 'deliveredAt']) &&
+        ts.orderedAt is number && ts.orderedAt > 0 &&
+        (!('pickedUpAt' in ts) || (ts.pickedUpAt is number && ts.pickedUpAt > 0)) &&
+        (!('outToHostelAt' in ts) || (ts.outToHostelAt is number && ts.outToHostelAt > 0)) &&
+        (!('deliveredAt' in ts) || (ts.deliveredAt is number && ts.deliveredAt > 0));
+    }
+
+    function isValidOrderFeedback(fb) {
+      return fb is map &&
+        fb.keys().hasAll(['confirmedAt', 'rating', 'note']) &&
+        fb.keys().hasOnly(['confirmedAt', 'rating', 'note']) &&
+        fb.confirmedAt is number && fb.confirmedAt > 0 &&
+        fb.rating is number && fb.rating >= 1 && fb.rating <= 5 &&
+        fb.note is string && fb.note.size() <= 400;
+    }
+
+    function isValidOrder(data, orderId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'studentName', 'studentPhone',
+          'locationId', 'locationName', 'spotDetail', 'paymentMethod',
+          'items', 'subtotal', 'deliveryFee', 'total', 'status',
+          'timestamps', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'studentName', 'studentPhone',
+          'locationId', 'locationName', 'spotDetail', 'paymentMethod',
+          'items', 'subtotal', 'deliveryFee', 'total', 'status',
+          'runnerName', 'timestamps', 'feedback', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == orderId && isValidId(data.id) &&
+        data.ownerUid is string && isValidId(data.ownerUid) &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100 &&
+        data.studentPhone is string && data.studentPhone.size() >= 4 && data.studentPhone.size() <= 20 &&
+        data.locationId is string && data.locationId.size() >= 1 && data.locationId.size() <= 64 &&
+        data.locationName is string && data.locationName.size() >= 1 && data.locationName.size() <= 120 &&
+        data.spotDetail is string && data.spotDetail.size() >= 1 && data.spotDetail.size() <= 160 &&
+        data.paymentMethod in ['UPI', 'Cash'] &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 25 &&
+        data.items[0] is map &&
+        data.items[0].keys().hasAll(['itemId', 'name', 'unit', 'price', 'quantity', 'category']) &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000 &&
+        data.deliveryFee is number && data.deliveryFee >= 0 && data.deliveryFee <= 500 &&
+        data.total is number && data.total >= 0 && data.total <= 100500 &&
+        data.status in ['Pending Pickup', 'Picked Up', 'Out to Hostel', 'Delivered'] &&
+        (!('runnerName' in data) || (data.runnerName is string && data.runnerName.size() <= 80)) &&
+        isValidOrderTimestamps(data.timestamps) &&
+        (!('feedback' in data) || isValidOrderFeedback(data.feedback)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStatusTransition(prevStatus, nextStatus) {
+      return (prevStatus == 'Pending Pickup' && nextStatus == 'Picked Up') ||
+        (prevStatus == 'Picked Up' && nextStatus == 'Out to Hostel') ||
+        (prevStatus == 'Out to Hostel' && nextStatus == 'Delivered');
+    }
+
+    // --- Collection Match Blocks ---
+
+    // 1. Admin markers
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+
+    // 2. Private User Profiles (PII isolated strictly to owner)
+    match /users/{userId}/private/profile {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'phone', 'preferredLocationId', 'preferredSpot', 'theme', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 3. Shared Catalog Items (no PII)
+    match /catalogItems/{itemId} {
+      allow get: if isVerifiedUser() && isValidId(itemId) && existing().inStock is bool;
+      allow list: if isVerifiedUser() && resource.data.inStock is bool;
+      allow create: if isVerifiedUser() && isValidId(itemId) &&
+        isValidCatalogItem(incoming(), itemId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(itemId) &&
+        isValidCatalogItem(incoming(), itemId) &&
+        incoming().id == existing().id &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().createdByUid == request.auth.uid || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['inStock', 'price', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // 4. Campus Orders (PII isolated to ownerUid or verified Admin)
+    match /orders/{orderId} {
+      allow get: if isVerifiedUser() && isValidId(orderId) &&
+        (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() &&
+        (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(orderId) &&
+        isValidOrder(incoming(), orderId) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(orderId) &&
+        isValidOrder(incoming(), orderId) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().ownerUid == request.auth.uid || isAdmin()) &&
+        (
+          // Action 1: Advance dispatch status (locked once Delivered)
+          (
+            existing().status != 'Delivered' &&
+            isValidStatusTransition(existing().status, incoming().status) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'runnerName', 'timestamps', 'updatedAt'])
+          ) ||
+          // Action 2: Student doorstep delivery confirmation & 1-5 star rating (once only)
+          (
+            !('feedback' in existing()) &&
+            incoming().status == 'Delivered' &&
+            'feedback' in incoming() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'timestamps', 'feedback', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(orderId) &&
+        (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+  }
+}

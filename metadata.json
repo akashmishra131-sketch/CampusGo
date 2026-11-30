@@ -1,0 +1,6 @@
+{
+  "name": "CampusGo",
+  "description": "On-demand 15-minute campus micro-delivery prototype for DBS Global University (DGU) and Rajpur Road hostels in Dehradun.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
